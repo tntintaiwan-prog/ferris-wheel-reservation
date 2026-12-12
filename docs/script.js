@@ -28,7 +28,8 @@ async function load(){
       let retry=false;try{retry=!!localStorage.getItem('ferris-request:'+date+':'+s.time+':'+plaque?.code);}catch{}
       state.textContent=retry?'確認上次送出':s.available?'可預約':'不可預約';b.append(state);b.disabled=!s.available&&!retry;
       b.setAttribute('aria-pressed','false');b.onclick=()=>{
-        if(busy||!plaque)return;selected=s.time;
+        if(busy)return;
+        if(!plaque){$('plaqueResult').textContent='請先輸入牌位編號並按「確認對象」。';$('plaque').focus();return;}selected=s.time;
         for(const x of $('slots').children)x.setAttribute('aria-pressed',String(x===b));$('submit').disabled=false;
       };$('slots').append(b);
     }
@@ -62,12 +63,18 @@ $('query').onsubmit=async e=>{
   }catch(e){$('result').textContent=e.message;}finally{if(button)button.disabled=false;}
 };
 load();
-function showPage(){
-  const onsite=location.hash==='#onsite';
-  const bluetooth=location.hash==='#bluetooth';
+function showPage(moveFocus=false){
+  const onsite=['#onsite','#onsiteTitle'].includes(location.hash);
+  const bluetooth=['#bluetooth','#bluetoothTitle'].includes(location.hash);
   $('onsite').hidden=!onsite;$('bluetooth').hidden=!bluetooth;$('booking').hidden=onsite||bluetooth;
+  const title=bluetooth?'bluetoothTitle':onsite?'onsiteTitle':'bookingTitle';
+  $('skipLink').href='#'+title;
+  for(const [id,current] of [['navBooking',!onsite&&!bluetooth],['navOnsite',onsite||bluetooth]]){
+    if(current)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');
+  }
+  if(moveFocus)$(title).focus();
 }
-window.addEventListener('hashchange',showPage);showPage();
+window.addEventListener('hashchange',()=>showPage(true));showPage();
 let onsiteBusy=false, onsiteData=null, moveAbort=null, timerOffset=0;
 const validReservation=id=>/^R-[0-9a-f]{32}$/.test(id);
 function onsiteRequest(code,action,id,job){
@@ -114,7 +121,12 @@ async function performOnsite(action){
   if(['start','resume'].includes(action)&&!publicMotor.ready){$('onsiteFeedback').textContent=publicMotor.connected?'設備尚未校正原點，請管理員處理。':'請先連接 ESP32，再回到現場操作。';return;}
   if(action==='cancel'&&!confirm('確定取消這筆預約？'))return;
   if(action==='take'&&!confirm('請確認已取出牌位，現在開始一小時計時？'))return;
-  if(action==='end'&&!confirm('請確認牌位已放回，再結束本次祭拜。'))return;
+  const returnHome=action==='end'&&!!onsiteData.reservation.motion;
+  if(returnHome&&!publicMotor.ready){
+    $('onsiteFeedback').textContent=publicMotor.connected?'請管理員重新校正原點後再結束祭拜。':'請先重新連接 ESP32，才能回到原點。';
+    return;
+  }
+  if(action==='end'&&!confirm(returnHome?'請確認牌位已放回、雙手已離開。設備將轉回第 1 格原點待命。':'請確認牌位已放回，再結束本次祭拜。'))return;
   onsiteBusy=true;renderOnsite();$('onsiteCode').disabled=true;$('onsiteId').disabled=true;$('onsiteFeedback').textContent='處理中…';
   try{
     if(action==='start'||action==='resume'){
@@ -133,10 +145,26 @@ async function performOnsite(action){
       await onsiteRequest(code,'arrived',id,r.motion.job);
       $('onsiteFeedback').textContent='移動指令已完成。';
     }else{
+      if(returnHome){
+        moveAbort=new AbortController();
+        const {signal}=moveAbort;
+        $('stopMovement').hidden=false;
+        const current=await onsiteRequest(code,'lookup',id);
+        const job=onsiteData.reservation.motion.job;
+        if(!current.allowed.end||current.reservation.motion?.job!==job)throw Error('預約狀態已變更，請重新查詢。');
+        // Keep retries idempotent and distinct from the outbound job.
+        const homeJob=(parseInt(job,16)%0xffffffff+1).toString(16).padStart(8,'0');
+        $('onsiteFeedback').textContent='正在返回第 1 格原點，請保持此頁開啟。';
+        await publicMotor.runTo(1,homeJob,{signal});
+        if(signal.aborted)throw Error('回原點已中斷，請重新確認設備位置。');
+        moveAbort=null;
+        $('stopMovement').hidden=true;
+        $('onsiteFeedback').textContent='回原點指令已完成，正在更新預約。';
+      }
       if(action==='abort')await publicMotor.stop().catch(()=>{});
       const result=await onsiteRequest(code,action,id,action==='abort'?onsiteData.reservation.motion?.job:undefined);
       if(result.serverNow)timerOffset=Date.parse(result.serverNow)-Date.now();
-      $('onsiteFeedback').textContent={check:'報到成功。',take:'祭拜已開始。',end:'祭拜已結束。',cancel:'已取消預約。',abort:'本次移動已取消，請管理員確認原點後再試。'}[action];
+      $('onsiteFeedback').textContent={check:'報到成功。',take:'祭拜已開始。',end:returnHome?'祭拜已結束，設備已返回第 1 格原點待命。':'祭拜已結束。',cancel:'已取消預約。',abort:'本次移動已取消，請管理員確認原點後再試。'}[action];
       if(['cancel','end'].includes(action)){onsiteData={reservation:result.reservation,allowed:{}};renderOnsite();$('onsiteResult').textContent=description(result.reservation);return;}
     }
     await lookupOnsite(code);

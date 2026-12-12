@@ -6,28 +6,30 @@
 <meta name="theme-color" content="#1b473e">
 <meta name="format-detection" content="telephone=no">
 <title>靈魂轉運站</title>
-<link rel="stylesheet" href="style.css?v=wheel-6">
+<link rel="stylesheet" href="style.css?v=access-7">
 <script src="motor.js?v=onsite-3"></script>
-<script type="module" src="script.js?v=clean-4"></script>
+<script type="module" src="script.js?v=home-6"></script>
 </head>
 <body>
+<a id="skipLink" class="skip-link" href="#bookingTitle">跳至主要內容</a>
 <header class="site-header">
 
   <h1>靈魂轉運站</h1>
-  <nav class="page-nav" aria-label="頁面切換"><a href="#booking">祭拜預約</a><a href="#onsite">現場操作</a></nav>
+  <nav class="page-nav" aria-label="頁面切換"><a id="navBooking" href="#booking" aria-current="page">祭拜預約</a><a id="navOnsite" href="#onsite">現場操作</a></nav>
 </header>
 
 <main id="booking">
   <section class="card">
-    <h2>建立預約</h2>
-    <form id="book" class="stack">
+    <h2 id="bookingTitle" tabindex="-1">建立預約</h2>
+    <form id="book" class="stack" aria-labelledby="bookingTitle">
       <div class="step">
         <div class="step-body">
           <label for="plaque">牌位編號</label>
           <div class="input-row">
-            <input id="plaque" required maxlength="24" placeholder="例如 0001" inputmode="text" autocomplete="off">
+            <input id="plaque" required maxlength="24" placeholder="例如 0001" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="plaqueHint plaqueResult">
             <button type="button" id="confirmPlaque" class="btn-secondary">確認對象</button>
           </div>
+          <p id="plaqueHint" class="hint">先輸入牌位編號並按「確認對象」，再選擇日期與時段。</p>
           <p id="plaqueResult" class="status" role="status"></p>
         </div>
       </div>
@@ -53,27 +55,29 @@
   </section>
 
   <section class="card query-card">
-    <h2>查詢預約</h2>
-    <form id="query" class="stack">
+    <h2 id="queryTitle">查詢預約</h2>
+    <form id="query" class="stack" aria-labelledby="queryTitle">
       <label for="id">預約編號</label>
       <div class="input-row">
-        <input id="id" required maxlength="34" placeholder="R-…" autocomplete="off" spellcheck="false" autocapitalize="off">
+        <input id="id" required maxlength="34" placeholder="R-…" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off" aria-describedby="queryHint" enterkeyhint="search">
         <button class="btn-primary">查詢</button>
       </div>
     </form>
+    <p id="queryHint" class="hint">貼上預約成功時取得的完整編號。編號可操作預約，請勿分享。</p>
     <p id="result" class="status" role="status"></p><a id="queryToOnsite" href="#onsite" class="link-button" hidden>前往現場操作</a>
   </section>
 </main>
 
 <main id="onsite" hidden>
   <section class="card">
-    <h2>現場操作</h2>
+    <h2 id="onsiteTitle" tabindex="-1">現場操作</h2>
     <p><a href="#bluetooth" class="link-button">連接 ESP32 藍牙 →</a></p>
-    <form id="onsiteForm" class="stack">
+    <form id="onsiteForm" class="stack" aria-labelledby="onsiteTitle">
       <label for="onsiteCode">牌位編號</label>
-      <input id="onsiteCode" required maxlength="24" placeholder="例如 0001" autocomplete="off">
+      <input id="onsiteCode" required maxlength="24" placeholder="例如 0001" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
       <label for="onsiteId">預約編號</label>
-      <input id="onsiteId" maxlength="34" autocomplete="off" placeholder="R-…" spellcheck="false" autocapitalize="off">
+      <input id="onsiteId" maxlength="34" autocomplete="off" placeholder="R-…" spellcheck="false" autocapitalize="none" autocorrect="off" aria-describedby="onsiteHint">
+      <p id="onsiteHint" class="hint">只查詢時段可不填預約編號；報到與其他操作須填完整編號。</p>
       <button class="btn-primary">查詢時段</button>
     </form>
     <p id="onsiteResult" class="status" role="status"></p>
@@ -91,7 +95,7 @@
 <main id="bluetooth" hidden>
   <section class="card">
     <p><a href="#onsite" class="back-link">← 返回現場操作</a></p>
-    <h2>連接現場 ESP32</h2>
+    <h2 id="bluetoothTitle" tabindex="-1">連接現場 ESP32</h2>
     
     
     <div class="button-row">
